@@ -57,10 +57,10 @@ function isApi(url) {
 }
 
 /** Rede primeiro; cai no cache quando a rede falha. */
-async function networkFirst(request, cacheName, fallbackRequest) {
+async function networkFirst(request, cacheName, fallbackRequest, init) {
   const cache = await caches.open(cacheName);
   try {
-    const response = await fetch(request);
+    const response = init ? await fetch(request.url, init) : await fetch(request);
     if (response && response.ok) cache.put(request, response.clone());
     return response;
   } catch (err) {
@@ -101,7 +101,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, SHELL_CACHE, INDEX));
+    // `cache: 'no-cache'` força revalidar com o servidor: o GitHub Pages
+    // manda o HTML com max-age de minutos, e sem isso um deploy novo só
+    // aparecia depois que esse cache HTTP expirasse.
+    event.respondWith(
+      networkFirst(request, SHELL_CACHE, INDEX, {
+        cache: 'no-cache',
+        credentials: 'same-origin',
+      }),
+    );
     return;
   }
 
