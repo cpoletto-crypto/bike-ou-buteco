@@ -59,8 +59,10 @@ function sdGlass(px, py, top, bottom, halfTop, halfBottom, cx) {
 /**
  * Lista de primitivas desenhadas em ordem. Coordenadas num quadrado 512x512.
  * `inside(x, y)` devolve true quando o ponto pertence à forma.
+ *
+ * Traço grosso e poucos elementos: a 48 px um desenho fino vira borrão.
  */
-function buildScene({ withGlass, bikeScale, bikeShiftX, bikeShiftY, squareBg = false }) {
+function buildScene({ scale = 1, shiftX = 0, shiftY = 0, squareBg = false }) {
   const layers = [];
 
   // fundo: o maskable é recortado pelo sistema, então vai quadrado e sangrado
@@ -69,83 +71,80 @@ function buildScene({ withGlass, bikeScale, bikeShiftX, bikeShiftY, squareBg = f
     inside: squareBg ? () => true : (x, y) => sdRoundRect(x, y, 0, 0, 512, 512, 112) <= 0,
   });
 
-  // --- bicicleta, em coordenadas próprias depois escaladas
-  const S = bikeScale;
-  const OX = bikeShiftX;
-  const OY = bikeShiftY;
-  const tx = (x) => OX + x * S;
-  const ty = (y) => OY + y * S;
+  const S = scale;
+  const tx = (x) => shiftX + x * S;
+  const ty = (y) => shiftY + y * S;
 
-  const rearHub = [tx(150), ty(340)];
-  const frontHub = [tx(362), ty(340)];
-  const saddle = [tx(236), ty(196)];
-  const bb = [tx(252), ty(340)];
-  const head = [tx(330), ty(206)];
-  const wheelR = 84 * S;
-  const wheelStroke = 22 * S;
-  const frame = 19 * S;
+  const ring = (cx, cy, r, stroke) => (x, y) =>
+    Math.abs(Math.sqrt(dist2(x, y, cx, cy)) - r) <= stroke / 2;
 
-  const ring = (cx, cy) => (x, y) =>
-    Math.abs(Math.sqrt(dist2(x, y, cx, cy)) - wheelR) <= wheelStroke / 2;
+  const strokes = (segments, width) => (x, y) =>
+    segments.some(([a, b]) => distToSegment(x, y, a[0], a[1], b[0], b[1]) <= width / 2);
 
-  layers.push({ color: WHITE, inside: ring(rearHub[0], rearHub[1]) });
-  layers.push({ color: WHITE, inside: ring(frontHub[0], frontHub[1]) });
-
-  const segments = [
-    [rearHub, saddle],
-    [saddle, bb],
-    [bb, rearHub],
-    [saddle, head],
-    [head, frontHub],
-    [bb, head],
-    // guidão e selim
-    [
-      [tx(330), ty(206)],
-      [tx(372), ty(182)],
-    ],
-    [
-      [tx(208), ty(186)],
-      [tx(262), ty(186)],
-    ],
-  ];
-
-  layers.push({
-    color: WHITE,
-    inside: (x, y) =>
-      segments.some(([a, b]) => distToSegment(x, y, a[0], a[1], b[0], b[1]) <= frame / 2),
-  });
-
-  // cubos
-  layers.push({
-    color: WHITE,
-    inside: (x, y) =>
-      dist2(x, y, rearHub[0], rearHub[1]) <= (18 * S) ** 2 ||
-      dist2(x, y, frontHub[0], frontHub[1]) <= (18 * S) ** 2,
-  });
-
-  // --- copo no canto superior direito (mesma transformação da bicicleta)
-  if (withGlass) {
-    const cx = tx(398);
-    const top = ty(96);
-    const bottom = ty(258);
-    const foamBottom = ty(130);
+  /** Copo de chope: corpo âmbar, colarinho e alça. */
+  const glass = ({ cx, top, bottom, halfTop, halfBottom, foam, handleR, handleW }) => {
     layers.push({
       color: AMBER,
-      inside: (x, y) => sdGlass(x, y, top, bottom, 54 * S, 38 * S, cx) <= 0,
+      inside: (x, y) => sdGlass(x, y, top, bottom, halfTop, halfBottom, cx) <= 0,
     });
     layers.push({
       color: FOAM,
-      inside: (x, y) => sdGlass(x, y, top, foamBottom, 54 * S, 51 * S, cx) <= 0,
+      inside: (x, y) => sdGlass(x, y, top, foam, halfTop, halfTop * 0.96, cx) <= 0,
     });
-    // alça
+    const hy = top + (bottom - top) * 0.42;
     layers.push({
       color: AMBER,
       inside: (x, y) => {
-        const d = Math.abs(Math.sqrt(dist2(x, y, cx + 56 * S, ty(172))) - 34 * S);
-        return d <= 11 * S && x > cx + 48 * S;
+        const d = Math.abs(Math.sqrt(dist2(x, y, cx + halfTop + handleR * 0.1, hy)) - handleR);
+        return d <= handleW / 2 && x > cx + halfTop * 0.9;
       },
     });
-  }
+  };
+
+  // ------------------------------------------------------ bicicleta inteira
+  const rearHub = [tx(142), ty(348)];
+  const frontHub = [tx(370), ty(348)];
+  const saddle = [tx(232), ty(214)];
+  const bb = [tx(252), ty(348)];
+  const head = [tx(336), ty(222)];
+  const wheelR = 96 * S;
+  const wheelStroke = 30 * S;
+  const frame = 26 * S;
+
+  layers.push({ color: WHITE, inside: ring(rearHub[0], rearHub[1], wheelR, wheelStroke) });
+  layers.push({ color: WHITE, inside: ring(frontHub[0], frontHub[1], wheelR, wheelStroke) });
+  layers.push({
+    color: WHITE,
+    inside: strokes(
+      [
+        [rearHub, saddle],
+        [saddle, bb],
+        [bb, rearHub],
+        [saddle, head],
+        [head, frontHub],
+        [bb, head],
+      ],
+      frame,
+    ),
+  });
+  layers.push({
+    color: WHITE,
+    inside: (x, y) =>
+      dist2(x, y, rearHub[0], rearHub[1]) <= (24 * S) ** 2 ||
+      dist2(x, y, frontHub[0], frontHub[1]) <= (24 * S) ** 2,
+  });
+
+  // copo no alto, acima das rodas — sem encostar em nada
+  glass({
+    cx: tx(400),
+    top: ty(44),
+    bottom: ty(214),
+    halfTop: 58 * S,
+    halfBottom: 42 * S,
+    foam: ty(78),
+    handleR: 36 * S,
+    handleW: 18 * S,
+  });
 
   return layers;
 }
@@ -242,13 +241,12 @@ function encodePng(size, rgba) {
 
 // -------------------------------------------------------------------- saída
 
-const normal = buildScene({ withGlass: true, bikeScale: 1, bikeShiftX: 0, bikeShiftY: 24 });
+const normal = buildScene({});
 // maskable: o sistema recorta até 20% de cada borda, então a arte fica no centro
 const maskable = buildScene({
-  withGlass: true,
-  bikeScale: 0.7,
-  bikeShiftX: 65,
-  bikeShiftY: 70,
+  scale: 0.7,
+  shiftX: 77,
+  shiftY: 77,
   squareBg: true,
 });
 
