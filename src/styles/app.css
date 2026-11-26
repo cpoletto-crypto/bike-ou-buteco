@@ -129,8 +129,8 @@ body {
 
 .brand-mark {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   flex: none;
 }
 
@@ -138,6 +138,25 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.12;
+}
+
+/* Linha de cima: o nome do pedal, discreto sobre a marca. */
+.brand-kicker {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-name {
@@ -1187,6 +1206,11 @@ button {
     font-size: 0.95rem;
   }
 
+  .brand-kicker {
+    font-size: 0.62rem;
+    letter-spacing: 0.07em;
+  }
+
   .topbar-actions {
     gap: 0.25rem;
   }
@@ -1199,12 +1223,17 @@ button {
   }
 
   .brand-mark {
-    width: 20px;
-    height: 20px;
+    width: 26px;
+    height: 26px;
   }
 
   .brand-name {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
+  }
+
+  .brand-kicker {
+    font-size: 0.56rem;
+    letter-spacing: 0.05em;
   }
 
   .place-picker select {
