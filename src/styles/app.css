@@ -308,6 +308,18 @@ h2 {
   display: block;
 }
 
+/* a bicicleta é deitada: precisa de mais largura que os ícones quadrados */
+.hero-verdict .grade-icon:has(.bike-mark) {
+  position: relative;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.hero-verdict .bike-mark {
+  width: 38px;
+}
+
 .hero-label {
   margin: 0;
   font-size: clamp(1.9rem, 9vw, 2.6rem);
@@ -391,6 +403,34 @@ h2 {
   display: block;
   flex: none;
 }
+
+.ride-short .grade-icon:has(.bike-mark) {
+  position: relative;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.ride-short .bike-mark {
+  width: 18px;
+}
+
+/* -------------------------------------------------- bicicleta como máscara */
+
+/*
+ * Mesmo desenho do ícone do app, recortado rente e gravado por
+ * `npm run icons`. Como é máscara, a cor sai de `currentColor` — o verde do
+ * "Bike!" e o âmbar do "na coragem" saem do mesmo arquivo.
+ */
+.bike-mark {
+  display: block;
+  flex: none;
+  aspect-ratio: 256 / 153;
+  background-color: currentColor;
+  -webkit-mask: url('../assets/bike-mark.png') center / contain no-repeat;
+  mask: url('../assets/bike-mark.png') center / contain no-repeat;
+}
+
 
 .ride-reason {
   font-size: 0.74rem;

@@ -62,6 +62,11 @@ pelo que não é fundo, pinta de branco e encaixa no ícone — não precisa
 acertar margem nem tamanho. Vale qualquer PNG RGBA de 8 bits, quanto
 maior melhor; o copo de chope é desenhado pelo próprio script.
 
+O mesmo desenho vira `src/assets/bike-mark.png`, a máscara que o app usa
+nos vereditos ("Bike!" e "Bike, na coragem"). Como é máscara, a cor vem do
+CSS: o mesmo arquivo sai verde num lugar e âmbar no outro. Então trocar o
+desenho troca o ícone do celular e os sinais dentro do app de uma vez.
+
 ## Publicar no GitHub Pages
 
 1. Crie um repositório no GitHub e mande este diretório para ele:

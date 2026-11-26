@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'icons');
+const MASK_DIR = join(ROOT, 'src', 'assets');
 const ART = join(ROOT, 'art', 'bike.png');
 
 const BG = [0x12, 0x3f, 0x2b];
@@ -81,7 +82,7 @@ function decodePng(buf) {
  * "Tinta" é todo pixel opaco e escuro; o resto é fundo. A arte é recortada
  * pela caixa da tinta e encaixada no retângulo pedido, mantendo proporção.
  */
-function artStamp(path, box) {
+function artStamp(path, box, wantAspect = false) {
   const { w, h, data } = decodePng(readFileSync(path));
   const ink = new Uint8Array(w * h);
   let minX = w;
@@ -106,6 +107,7 @@ function artStamp(path, box) {
 
   const artW = maxX - minX + 1;
   const artH = maxY - minY + 1;
+  if (wantAspect) return { aspect: artW / artH };
   const scale = Math.min(box.w / artW, box.h / artH);
   const drawW = artW * scale;
   const drawH = artH * scale;
@@ -281,16 +283,17 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function encodePng(size, rgba) {
+function encodePng(w, h, rgba) {
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
   ihdr[8] = 8; // bits
   ihdr[9] = 6; // RGBA
-  const raw = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y += 1) {
-    raw[y * (size * 4 + 1)] = 0; // filtro "none"
-    rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+  const stride = w * 4;
+  const raw = Buffer.alloc(h * (stride + 1));
+  for (let y = 0; y < h; y += 1) {
+    raw[y * (stride + 1)] = 0; // filtro "none"
+    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -298,6 +301,39 @@ function encodePng(size, rgba) {
     chunk('IDAT', deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/**
+ * Máscara da bicicleta para o app usar nos vereditos: só a arte, recortada
+ * rente, branca sobre transparente. O CSS pinta com `currentColor`, então o
+ * mesmo arquivo serve ao verde do "Bike!" e ao âmbar do "na coragem".
+ */
+function renderMask(width) {
+  const stamp = artStamp(ART, { x: 0, y: 0, w: 1, h: 1 }, true);
+  const height = Math.round(width / stamp.aspect);
+  const px = Buffer.alloc(width * height * 4, 0);
+  const inside = artStamp(ART, { x: 0, y: 0, w: width, h: height });
+  const step = 1 / SS;
+  const samples = SS * SS;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let hits = 0;
+      for (let sy = 0; sy < SS; sy += 1) {
+        for (let sx = 0; sx < SS; sx += 1) {
+          if (inside(x + (sx + 0.5) * step, y + (sy + 0.5) * step)) hits += 1;
+        }
+      }
+      if (hits > 0) {
+        const i = (y * width + x) * 4;
+        px[i] = 255;
+        px[i + 1] = 255;
+        px[i + 2] = 255;
+        px[i + 3] = Math.round((hits / samples) * 255);
+      }
+    }
+  }
+  return { png: encodePng(width, height, px), width, height };
 }
 
 // -------------------------------------------------------------------- saída
@@ -321,7 +357,17 @@ const files = [
 ];
 
 for (const [name, size, scene] of files) {
-  const png = encodePng(size, render(size, scene));
+  const png = encodePng(size, size, render(size, scene));
   writeFileSync(join(OUT_DIR, name), png);
   console.log(`${name.padEnd(26)} ${size}x${size}  ${(png.length / 1024).toFixed(1)} kB`);
 }
+
+// máscara que o app usa nos vereditos (vai pelo bundle, não pelo public/)
+const mask = renderMask(256);
+mkdirSync(MASK_DIR, { recursive: true });
+writeFileSync(join(MASK_DIR, 'bike-mark.png'), mask.png);
+console.log(
+  `bike-mark.png${' '.repeat(13)} ${mask.width}x${mask.height}  ${(
+    mask.png.length / 1024
+  ).toFixed(1)} kB`,
+);

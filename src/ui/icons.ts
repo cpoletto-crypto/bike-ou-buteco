@@ -28,10 +28,17 @@ export function weatherIcon(icon: IconKey): string {
   return WEATHER[icon];
 }
 
+/**
+ * A bicicleta vem do mesmo desenho do ícone do app (`art/bike.png`), aplicada
+ * como máscara CSS — assim ela se pinta com a cor do veredito. Trocar o
+ * desenho e rodar `npm run icons` troca aqui também.
+ */
+const BIKE_MARK = '<span class="bike-mark" aria-hidden="true"></span>';
+
 /** Ícone do veredito: bicicleta, bicicleta com ressalva, copo. */
 const GRADE: Record<Grade, string> = {
-  ok: S('<circle cx="5.5" cy="17" r="3.2"/><circle cx="18.5" cy="17" r="3.2"/><path d="M8.5 17h7l-4-8.5h-2"/><path d="m15.5 17-3-8.5 2.5-2.2h2.2"/><path d="M8 8.8h4"/>'),
-  borderline: S('<circle cx="5.5" cy="17" r="3.2"/><circle cx="18.5" cy="17" r="3.2"/><path d="M8.5 17h7l-4-8.5h-2"/><path d="m15.5 17-3-8.5 2.5-2.2h2.2"/><path d="M8 8.8h4"/><path d="M12 2.2v3M12 6.9h.01"/>'),
+  ok: BIKE_MARK,
+  borderline: BIKE_MARK,
   bad: S('<path d="M7 4.5h8.5l-.9 15a1.6 1.6 0 0 1-1.6 1.5H9.5a1.6 1.6 0 0 1-1.6-1.5L7 4.5Z"/><path d="M7.3 9.5h7.9"/><path d="M15.4 7.5h2.3a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1-1.8 1.8h-2.6"/>'),
   unknown: S('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2-2.5 3.5"/><path d="M12 17h.01"/>'),
 };
