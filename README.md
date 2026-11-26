@@ -48,10 +48,19 @@ src/
   state/      configurações, locais e cache (localStorage)
   ui/         render, seções e o gráfico em SVG
   format.ts   pt-BR: "17h", "6h30", vírgula decimal
+art/
+  bike.png        o desenho da bicicleta usado no ícone
 scripts/
-  gen-icons.mjs   desenha os PNG do PWA (sem dependências)
+  gen-icons.mjs   monta os PNG do PWA a partir de art/bike.png
   check-live.ts   verificação com dados reais
 ```
+
+### Trocar o desenho do ícone
+
+Substitua `art/bike.png` e rode `npm run icons`. O script recorta a arte
+pelo que não é fundo, pinta de branco e encaixa no ícone — não precisa
+acertar margem nem tamanho. Vale qualquer PNG RGBA de 8 bits, quanto
+maior melhor; o copo de chope é desenhado pelo próprio script.
 
 ## Publicar no GitHub Pages
 

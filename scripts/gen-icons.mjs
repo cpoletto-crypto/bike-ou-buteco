@@ -1,16 +1,22 @@
 /**
  * Desenha os ícones do PWA (bicicleta + copo) e grava PNG.
- * Sem dependências: rasterizador próprio com supersampling 3x e
- * codificador PNG em cima do zlib do Node.
+ * Sem dependências: rasterizador próprio com supersampling 3x,
+ * leitor e gravador de PNG em cima do zlib do Node.
+ *
+ * A bicicleta vem do desenho em `art/bike.png`: o script lê o arquivo,
+ * recorta a arte pelo que não é fundo, pinta de branco e encaixa no
+ * ícone. Trocar o desenho é trocar esse arquivo e rodar de novo.
  *
  *   node scripts/gen-icons.mjs
  */
-import { deflateSync } from 'node:zlib';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT_DIR = join(ROOT, 'public', 'icons');
+const ART = join(ROOT, 'art', 'bike.png');
 
 const BG = [0x12, 0x3f, 0x2b];
 const WHITE = [0xff, 0xff, 0xff];
@@ -19,17 +25,105 @@ const FOAM = [0xfb, 0xf7, 0xe8];
 
 const SS = 3; // supersampling
 
+// ------------------------------------------------------------ ler o desenho
+
+/** Decodifica um PNG RGBA de 8 bits, sem entrelaçamento. */
+function decodePng(buf) {
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('não é PNG');
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  const depth = buf[24];
+  const colorType = buf[25];
+  if (depth !== 8 || colorType !== 6 || buf[28] !== 0) {
+    throw new Error(`só sei ler PNG RGBA de 8 bits sem entrelaçamento (achei ${depth}/${colorType})`);
+  }
+
+  const idat = [];
+  let off = 8;
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('latin1', off + 4, off + 8);
+    if (type === 'IDAT') idat.push(buf.subarray(off + 8, off + 8 + len));
+    off += 12 + len;
+  }
+
+  const raw = inflateSync(Buffer.concat(idat));
+  const bpp = 4;
+  const stride = w * bpp;
+  const out = Buffer.alloc(h * stride);
+
+  for (let y = 0; y < h; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= bpp ? out[y * stride + i - bpp] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + i] : 0;
+      const c = i >= bpp && y > 0 ? out[(y - 1) * stride + i - bpp] : 0;
+      let v = line[i];
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      out[y * stride + i] = v & 0xff;
+    }
+  }
+  return { w, h, data: out };
+}
+
+/**
+ * Transforma o desenho num teste `inside(x, y)` em coordenadas do ícone.
+ * "Tinta" é todo pixel opaco e escuro; o resto é fundo. A arte é recortada
+ * pela caixa da tinta e encaixada no retângulo pedido, mantendo proporção.
+ */
+function artStamp(path, box) {
+  const { w, h, data } = decodePng(readFileSync(path));
+  const ink = new Uint8Array(w * h);
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const i = (y * w + x) * 4;
+      const lum = (data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000;
+      if (data[i + 3] > 100 && lum < 150) {
+        ink[y * w + x] = 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) throw new Error(`${path}: não achei desenho nenhum`);
+
+  const artW = maxX - minX + 1;
+  const artH = maxY - minY + 1;
+  const scale = Math.min(box.w / artW, box.h / artH);
+  const drawW = artW * scale;
+  const drawH = artH * scale;
+  const left = box.x + (box.w - drawW) / 2;
+  const top = box.y + (box.h - drawH) / 2;
+
+  return (x, y) => {
+    const u = Math.floor(minX + ((x - left) / scale));
+    const v = Math.floor(minY + ((y - top) / scale));
+    if (u < minX || u > maxX || v < minY || v > maxY) return false;
+    return ink[v * w + u] === 1;
+  };
+}
+
 // ------------------------------------------------------------------ geometria
 
 const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 
-function distToSegment(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
-  return Math.sqrt(dist2(px, py, x1 + t * dx, y1 + t * dy));
-}
 
 /** Retângulo com cantos arredondados: distância assinada (negativa = dentro). */
 function sdRoundRect(px, py, x1, y1, x2, y2, r) {
@@ -75,12 +169,6 @@ function buildScene({ scale = 1, shiftX = 0, shiftY = 0, squareBg = false }) {
   const tx = (x) => shiftX + x * S;
   const ty = (y) => shiftY + y * S;
 
-  const ring = (cx, cy, r, stroke) => (x, y) =>
-    Math.abs(Math.sqrt(dist2(x, y, cx, cy)) - r) <= stroke / 2;
-
-  const strokes = (segments, width) => (x, y) =>
-    segments.some(([a, b]) => distToSegment(x, y, a[0], a[1], b[0], b[1]) <= width / 2);
-
   /** Copo de chope: corpo âmbar, colarinho e alça. */
   const glass = ({ cx, top, bottom, halfTop, halfBottom, foam, handleR, handleW }) => {
     layers.push({
@@ -101,73 +189,11 @@ function buildScene({ scale = 1, shiftX = 0, shiftY = 0, squareBg = false }) {
     });
   };
 
-  // --------------------------------------------- mountain bike, pneu cravado
-  const rearHub = [tx(146), ty(352)];
-  const frontHub = [tx(366), ty(352)];
-  const bb = [tx(250), ty(352)];
-  const seatTop = [tx(220), ty(214)];
-  const head = [tx(324), ty(222)];
-  const frame = 22 * S;
-
-  const tireR = 86 * S;
-  const tireStroke = 20 * S;
-  const knobH = 10 * S;
-  const KNOBS = 16;
-  const rimR = 54 * S;
-
-  /**
-   * Pneu de MTB: anel grosso com a borda externa serrilhada. A onda
-   * quadrada em volta do ângulo é o que dá a leitura de "cravado" —
-   * e a 48 px ela vira uma borda encorpada, não um borrão.
-   */
-  const tire = (cx, cy) => (x, y) => {
-    const r = Math.sqrt(dist2(x, y, cx, cy));
-    if (r < tireR - tireStroke / 2) return false;
-    const knob = Math.sin(Math.atan2(y - cy, x - cx) * KNOBS) > 0 ? knobH : 0;
-    return r <= tireR + tireStroke / 2 + knob;
-  };
-
-  for (const [cx, cy] of [rearHub, frontHub]) {
-    layers.push({ color: WHITE, inside: tire(cx, cy) });
-    // vão escuro entre pneu e aro
-    layers.push({ color: BG, inside: ring(cx, cy, (rimR + tireR - tireStroke / 2) / 2, 30 * S) });
-    layers.push({ color: WHITE, inside: ring(cx, cy, rimR, 13 * S) });
-    // cubo: círculo com miolo escuro, como no desenho de linha
-    layers.push({ color: WHITE, inside: (x, y) => dist2(x, y, cx, cy) <= (26 * S) ** 2 });
-    layers.push({ color: BG, inside: (x, y) => dist2(x, y, cx, cy) <= (11 * S) ** 2 });
-  }
-
+  // ------------------------------------------- bicicleta, vinda de art/bike.png
   layers.push({
     color: WHITE,
-    inside: strokes(
-      [
-        [rearHub, seatTop], // bainha
-        [seatTop, bb], // tubo do selim
-        [bb, rearHub], // base
-        [seatTop, head], // tubo superior
-        [head, frontHub], // garfo
-        [bb, head], // tubo inferior
-        // guidão e selim, curtos e grossos para não sumirem
-        [
-          [tx(300), ty(202)],
-          [tx(344), ty(196)],
-        ],
-        [
-          [tx(324), ty(222)],
-          [tx(332), ty(200)],
-        ],
-        [
-          [tx(192), ty(206)],
-          [tx(242), ty(202)],
-        ],
-      ],
-      frame,
-    ),
+    inside: artStamp(ART, { x: tx(40), y: ty(196), w: 432 * S, h: 256 * S }),
   });
-
-  // coroa
-  layers.push({ color: WHITE, inside: ring(bb[0], bb[1], 30 * S, 12 * S) });
-  layers.push({ color: WHITE, inside: (x, y) => dist2(x, y, bb[0], bb[1]) <= (13 * S) ** 2 });
 
   // copo no alto, acima das rodas — sem encostar em nada
   glass({
