@@ -101,49 +101,84 @@ function buildScene({ scale = 1, shiftX = 0, shiftY = 0, squareBg = false }) {
     });
   };
 
-  // ------------------------------------------------------ bicicleta inteira
-  const rearHub = [tx(142), ty(348)];
-  const frontHub = [tx(370), ty(348)];
-  const saddle = [tx(232), ty(214)];
-  const bb = [tx(252), ty(348)];
-  const head = [tx(336), ty(222)];
-  const wheelR = 96 * S;
-  const wheelStroke = 30 * S;
-  const frame = 26 * S;
+  // --------------------------------------------- mountain bike, pneu cravado
+  const rearHub = [tx(146), ty(352)];
+  const frontHub = [tx(366), ty(352)];
+  const bb = [tx(250), ty(352)];
+  const seatTop = [tx(220), ty(214)];
+  const head = [tx(324), ty(222)];
+  const frame = 22 * S;
 
-  layers.push({ color: WHITE, inside: ring(rearHub[0], rearHub[1], wheelR, wheelStroke) });
-  layers.push({ color: WHITE, inside: ring(frontHub[0], frontHub[1], wheelR, wheelStroke) });
+  const tireR = 86 * S;
+  const tireStroke = 20 * S;
+  const knobH = 10 * S;
+  const KNOBS = 16;
+  const rimR = 54 * S;
+
+  /**
+   * Pneu de MTB: anel grosso com a borda externa serrilhada. A onda
+   * quadrada em volta do ângulo é o que dá a leitura de "cravado" —
+   * e a 48 px ela vira uma borda encorpada, não um borrão.
+   */
+  const tire = (cx, cy) => (x, y) => {
+    const r = Math.sqrt(dist2(x, y, cx, cy));
+    if (r < tireR - tireStroke / 2) return false;
+    const knob = Math.sin(Math.atan2(y - cy, x - cx) * KNOBS) > 0 ? knobH : 0;
+    return r <= tireR + tireStroke / 2 + knob;
+  };
+
+  for (const [cx, cy] of [rearHub, frontHub]) {
+    layers.push({ color: WHITE, inside: tire(cx, cy) });
+    // vão escuro entre pneu e aro
+    layers.push({ color: BG, inside: ring(cx, cy, (rimR + tireR - tireStroke / 2) / 2, 30 * S) });
+    layers.push({ color: WHITE, inside: ring(cx, cy, rimR, 13 * S) });
+    // cubo: círculo com miolo escuro, como no desenho de linha
+    layers.push({ color: WHITE, inside: (x, y) => dist2(x, y, cx, cy) <= (26 * S) ** 2 });
+    layers.push({ color: BG, inside: (x, y) => dist2(x, y, cx, cy) <= (11 * S) ** 2 });
+  }
+
   layers.push({
     color: WHITE,
     inside: strokes(
       [
-        [rearHub, saddle],
-        [saddle, bb],
-        [bb, rearHub],
-        [saddle, head],
-        [head, frontHub],
-        [bb, head],
+        [rearHub, seatTop], // bainha
+        [seatTop, bb], // tubo do selim
+        [bb, rearHub], // base
+        [seatTop, head], // tubo superior
+        [head, frontHub], // garfo
+        [bb, head], // tubo inferior
+        // guidão e selim, curtos e grossos para não sumirem
+        [
+          [tx(300), ty(202)],
+          [tx(344), ty(196)],
+        ],
+        [
+          [tx(324), ty(222)],
+          [tx(332), ty(200)],
+        ],
+        [
+          [tx(192), ty(206)],
+          [tx(242), ty(202)],
+        ],
       ],
       frame,
     ),
   });
-  layers.push({
-    color: WHITE,
-    inside: (x, y) =>
-      dist2(x, y, rearHub[0], rearHub[1]) <= (24 * S) ** 2 ||
-      dist2(x, y, frontHub[0], frontHub[1]) <= (24 * S) ** 2,
-  });
+
+  // coroa
+  layers.push({ color: WHITE, inside: ring(bb[0], bb[1], 30 * S, 12 * S) });
+  layers.push({ color: WHITE, inside: (x, y) => dist2(x, y, bb[0], bb[1]) <= (13 * S) ** 2 });
 
   // copo no alto, acima das rodas — sem encostar em nada
   glass({
-    cx: tx(400),
-    top: ty(44),
-    bottom: ty(214),
-    halfTop: 58 * S,
-    halfBottom: 42 * S,
-    foam: ty(78),
-    handleR: 36 * S,
-    handleW: 18 * S,
+    cx: tx(406),
+    top: ty(36),
+    bottom: ty(180),
+    halfTop: 52 * S,
+    halfBottom: 38 * S,
+    foam: ty(66),
+    handleR: 32 * S,
+    handleW: 16 * S,
   });
 
   return layers;
