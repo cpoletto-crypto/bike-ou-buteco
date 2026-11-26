@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bike ou Buteco</title>
+    <meta
+      name="description"
+      content="Dá pra pedalar hoje? Previsão do tempo com veredito de pedal, dados do Open-Meteo."
+    />
+    <meta name="theme-color" content="#f6f7f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1211" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Bike ou Buteco" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon-192.png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">Bike ou Buteco</span>
+        </div>
+        <div class="topbar-actions">
+          <label class="place-picker">
+            <span class="sr-only">Local</span>
+            <select id="place-select" aria-label="Local"></select>
+          </label>
+          <button type="button" class="icon-btn" data-action="refresh" title="Atualizar">
+            <span class="sr-only">Atualizar</span>
+            <span class="icon" data-icon="refresh" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="icon-btn" data-action="open-settings" title="Configurações">
+            <span class="sr-only">Configurações</span>
+            <span class="icon" data-icon="gear" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <main id="app">
+        <p class="boot">Carregando…</p>
+      </main>
+
+      <footer id="status" class="status" aria-live="polite"></footer>
+    </div>
+
+    <dialog id="settings-dialog" class="sheet" aria-label="Configurações"></dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

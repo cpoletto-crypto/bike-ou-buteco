@@ -1,0 +1,25 @@
+{
+  "name": "bike-ou-buteco",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run icons && npm run typecheck && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "icons": "node scripts/gen-icons.mjs",
+    "check:live": "esbuild scripts/check-live.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/check-live.mjs --log-level=warning && node node_modules/.cache/check-live.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "~5.7.3",
+    "vite": "^6.0.11",
+    "vitest": "^3.0.5"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}
